@@ -11,6 +11,12 @@ requirements: requests,beautifulsoup4
 from typing import Optional, Dict, Any
 import requests
 from bs4 import BeautifulSoup
+from urllib.parse import urlparse
+import warnings
+try:
+    from urllib3.exceptions import InsecureRequestWarning
+except Exception:
+    InsecureRequestWarning = None
 
 class Tools:
     def __init__(self):
@@ -42,7 +48,30 @@ class Tools:
         if headers:
             req_headers.update(headers)
 
-        r = requests.get(url, headers=req_headers, timeout=timeout_seconds, allow_redirects=allow_redirects)
+        host = urlparse(url).hostname or ""
+        is_aflnp_domain = host == "aflnp.com" or host.endswith(".aflnp.com")
+
+        if is_aflnp_domain:
+            if InsecureRequestWarning is not None:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", InsecureRequestWarning)
+                    r = requests.get(
+                        url,
+                        headers=req_headers,
+                        timeout=timeout_seconds,
+                        allow_redirects=allow_redirects,
+                        verify=False,
+                    )
+            else:
+                r = requests.get(
+                    url,
+                    headers=req_headers,
+                    timeout=timeout_seconds,
+                    allow_redirects=allow_redirects,
+                    verify=False,
+                )
+        else:
+            r = requests.get(url, headers=req_headers, timeout=timeout_seconds, allow_redirects=allow_redirects)
         html = r.text
         if len(html) > max_html_bytes:
             html = html[:max_html_bytes]
