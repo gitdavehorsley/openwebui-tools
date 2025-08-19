@@ -1,0 +1,78 @@
+"""
+title: Curl Fetch
+author: DaViD Horsley
+version: 1.0.0
+license: MIT
+description: Minimal curl-like HTTP GET for grabbing a page's HTML (and an optional plain-text snippet).
+# These will be pip-installed when you click Save (UI may freeze briefly).
+requirements: requests,beautifulsoup4
+"""
+
+from typing import Optional, Dict, Any
+import requests
+from bs4 import BeautifulSoup
+
+class Tools:
+    def __init__(self):
+        # Set this to False if you later add your own custom citations via emitters
+        self.citation = True
+
+    def curl_get(
+        self,
+        url: str,
+        headers: Optional[Dict[str, str]] = None,
+        timeout_seconds: int = 15,
+        allow_redirects: bool = True,
+        include_text_snippet: bool = True,
+        max_html_bytes: int = 500_000,
+        max_snippet_chars: int = 800,
+    ) -> Dict[str, Any]:
+        """
+        Perform a simple HTTP GET (curl-style) and return status, final URL, headers, and HTML.
+        :param url: The URL to fetch.
+        :param headers: Optional request headers to send.
+        :param timeout_seconds: Request timeout in seconds (default 15).
+        :param allow_redirects: Whether to follow redirects (default True).
+        :param include_text_snippet: If True, return a basic readable text snippet.
+        :param max_html_bytes: Limit HTML captured to this many bytes to avoid huge responses.
+        :param max_snippet_chars: Max length of the returned text snippet.
+        """
+        ua = "OpenWebUI-WorkspaceTool-CurlFetch/1.0 (+https://openwebui.com)"
+        req_headers = {"User-Agent": ua}
+        if headers:
+            req_headers.update(headers)
+
+        r = requests.get(url, headers=req_headers, timeout=timeout_seconds, allow_redirects=allow_redirects)
+        html = r.text
+        if len(html) > max_html_bytes:
+            html = html[:max_html_bytes]
+
+        title = ""
+        text_snippet = ""
+        if include_text_snippet:
+            try:
+                soup = BeautifulSoup(html, "html.parser")
+                title = soup.title.string.strip() if soup.title and soup.title.string else ""
+                text = soup.get_text(" ", strip=True)
+                text_snippet = text[:max_snippet_chars]
+            except Exception:
+                # Keep going even if parsing fails
+                pass
+
+        return {
+            "request": {
+                "url": url,
+                "headers": req_headers,
+                "allow_redirects": allow_redirects,
+                "timeout_seconds": timeout_seconds,
+            },
+            "response": {
+                "status_code": r.status_code,
+                "ok": r.ok,
+                "final_url": str(r.url),
+                "headers": dict(r.headers),
+                "html": html,
+                "title": title,
+                "text_snippet": text_snippet,
+            },
+        }
